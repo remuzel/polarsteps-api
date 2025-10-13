@@ -3,8 +3,9 @@ from typing import Any, Optional
 
 
 class BaseRequest(ABC):
-    def __init__(self, headers: Optional[dict[str, str]] = None):
+    def __init__(self, headers: Optional[dict[str, str]] = None, body: Optional[dict[str, Any]] = None):
         self.headers = headers or {}
+        self.body = body or {}
 
     @abstractmethod
     def get_endpoint(self) -> str:
@@ -13,6 +14,10 @@ class BaseRequest(ABC):
     @abstractmethod
     def get_method(self) -> str:
         pass
+
+    def get_body(self) -> Optional[dict[str, Any]]:
+        """Return the request body for POST/PUT requests."""
+        return self.body if self.body else None
 
 
 class BaseResponse:

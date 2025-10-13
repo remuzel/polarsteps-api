@@ -1,0 +1,50 @@
+{
+  "trip_name": "European Adventure: Paris to Rome",
+  "total_images": 6,
+  "images": [
+    {
+      "step_name": "Arrival in Paris",
+      "image_path": "tests/fixtures/trip_images/step_01_arrival_paris.jpg",
+      "step_index": 0,
+      "seed": "arrival_in_paris",
+      "image_url": "https://picsum.photos/seed/arrival_in_paris/1200/800"
+    },
+    {
+      "step_name": "Eiffel Tower Visit",
+      "image_path": "tests/fixtures/trip_images/step_02_eiffel_tower.jpg",
+      "step_index": 1,
+      "seed": "eiffel_tower_visit",
+      "image_url": "https://picsum.photos/seed/eiffel_tower_visit/1200/800"
+    },
+    {
+      "step_name": "Nice Promenade",
+      "image_path": "tests/fixtures/trip_images/step_03_nice_promenade.jpg",
+      "step_index": 2,
+      "seed": "nice_promenade",
+      "image_url": "https://picsum.photos/seed/nice_promenade/1200/800"
+    },
+    {
+      "step_name": "Milan Cathedral",
+      "image_path": "tests/fixtures/trip_images/step_04_milan_cathedral.jpg",
+      "step_index": 3,
+      "seed": "milan_cathedral",
+      "image_url": "https://picsum.photos/seed/milan_cathedral/1200/800"
+    },
+    {
+      "step_name": "Florence Cathedral",
+      "image_path": "tests/fixtures/trip_images/step_05_florence_cathedral.jpg",
+      "step_index": 4,
+      "seed": "florence_cathedral",
+      "image_url": "https://picsum.photos/seed/florence_cathedral/1200/800"
+    },
+    {
+      "step_name": "Colosseum Tour",
+      "image_path": "tests/fixtures/trip_images/step_06_colosseum.jpg",
+      "step_index": 5,
+      "seed": "colosseum_tour",
+      "image_url": "https://picsum.photos/seed/colosseum_tour/1200/800"
+    }
+  ],
+  "source": "Picsum Photos (https://picsum.photos)",
+  "license": "Free to use under Picsum License"
+}

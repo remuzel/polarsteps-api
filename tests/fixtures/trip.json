@@ -1,0 +1,110 @@
+{
+  "european_adventure": {
+    "trip": {
+      "name": "European Adventure: Paris to Rome",
+      "summary": "A 6-day journey through the heart of Europe, exploring iconic cities and historic landmarks from Paris to Rome.",
+      "start_date": "2025-06-15T08:00:00+02:00",
+      "end_date": "2025-06-21T18:00:00+02:00",
+      "timezone_id": "Europe/Paris",
+      "visibility": 0
+    },
+    "locations": [
+      {
+        "name": "Paris",
+        "country_code": "FR",
+        "lat": 48.8566,
+        "lon": 2.3522,
+        "detail": "France",
+        "full_detail": "Paris, Île-de-France, France"
+      },
+      {
+        "name": "Nice",
+        "country_code": "FR",
+        "lat": 43.7102,
+        "lon": 7.2620,
+        "detail": "France",
+        "full_detail": "Nice, Provence-Alpes-Côte d'Azur, France"
+      },
+      {
+        "name": "Milan",
+        "country_code": "IT",
+        "lat": 45.4642,
+        "lon": 9.1900,
+        "detail": "Italy",
+        "full_detail": "Milan, Lombardy, Italy"
+      },
+      {
+        "name": "Florence",
+        "country_code": "IT",
+        "lat": 43.7696,
+        "lon": 11.2558,
+        "detail": "Italy",
+        "full_detail": "Florence, Tuscany, Italy"
+      },
+      {
+        "name": "Rome",
+        "country_code": "IT",
+        "lat": 41.9028,
+        "lon": 12.4964,
+        "detail": "Italy",
+        "full_detail": "Rome, Lazio, Italy"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Arrival in Paris",
+        "description": "Landed at Charles de Gaulle Airport and took the RER train to the city center. First glimpse of the iconic Parisian architecture!",
+        "start_time": "2025-06-15T10:00:00+02:00",
+        "creation_time": "2025-06-15T10:30:00+02:00",
+        "timezone_id": "Europe/Paris",
+        "type": 1,
+        "location_index": 0
+      },
+      {
+        "name": "Eiffel Tower Visit",
+        "description": "Climbed to the top of the Eiffel Tower for breathtaking views of Paris. The city looks absolutely magical from up here!",
+        "start_time": "2025-06-15T14:00:00+02:00",
+        "creation_time": "2025-06-15T14:30:00+02:00",
+        "timezone_id": "Europe/Paris",
+        "type": 1,
+        "location_index": 0
+      },
+      {
+        "name": "Nice Promenade",
+        "description": "Strolled along the famous Promenade des Anglais with its beautiful pebble beaches and azure waters.",
+        "start_time": "2025-06-17T15:00:00+02:00",
+        "creation_time": "2025-06-17T15:30:00+02:00",
+        "timezone_id": "Europe/Paris",
+        "type": 1,
+        "location_index": 1
+      },
+      {
+        "name": "Milan Cathedral",
+        "description": "Visited the magnificent Duomo di Milano. The Gothic architecture and the view from the rooftop are absolutely stunning!",
+        "start_time": "2025-06-19T14:00:00+02:00",
+        "creation_time": "2025-06-19T14:30:00+02:00",
+        "timezone_id": "Europe/Rome",
+        "type": 1,
+        "location_index": 2
+      },
+      {
+        "name": "Florence Cathedral",
+        "description": "Visited the magnificent Duomo with its famous dome designed by Brunelleschi. The climb to the top was worth it!",
+        "start_time": "2025-06-21T16:00:00+02:00",
+        "creation_time": "2025-06-21T16:30:00+02:00",
+        "timezone_id": "Europe/Rome",
+        "type": 1,
+        "location_index": 3
+      },
+      {
+        "name": "Colosseum Tour",
+        "description": "Visited the iconic Colosseum, the largest amphitheater ever built. Standing where gladiators once fought was incredible!",
+        "start_time": "2025-06-22T14:00:00+02:00",
+        "creation_time": "2025-06-22T14:30:00+02:00",
+        "timezone_id": "Europe/Rome",
+        "type": 1,
+        "location_index": 4
+      }
+    ]
+  }
+}

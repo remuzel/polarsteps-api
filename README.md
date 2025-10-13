@@ -1,87 +1,207 @@
-# 🧭 Polarsteps API Client
+# Polarsteps API Client
 
-`polarsteps-api` is a light Python wrapper built on top of REST APIs discovered on https://www.polarsteps.com! The goal of this package is to allow open-source, fan-based development of Polarsteps features. In their own words:
+A comprehensive Python client for the Polarsteps API, supporting both read and write operations including trip creation, step management, and image uploads.
 
-> At Polarsteps, everyone is an explorer at heart. So it’s only fitting that our app wasn’t born at a desk, but on a catamaran, halfway across the Atlantic. No business plan, no boardroom — just Niek, a Dutch adventurer with a vision, a bit of technical know-how, and nothing but open water as far as the eye could see.
->
-> The idea was simple: capture the adventure and let others follow along. Armed with a basic satellite setup, Niek created a way to ping his location and his descriptions of the day to a server back home, mapping his journey in real time so friends and family could come for the ride.
-The more he traveled, the more he tracked. The more he tracked, the more people followed.
->
-> But some did more than follow — they saw potential. What if this wasn’t just for one trip? What if it was for all travelers?
+## Features
 
-🧭 Go forth and build!
+### Read Operations
+- Get user information and statistics
+- Fetch trip details and metadata
+- Retrieve trip lists and user data
 
-## Available APIs
-1. `get_user_by_username` - Fetch complete user profile including trips, statistics, followers, and followees
-2. `get_trip` - Get detailed information for individual trips by ID
-3. _more as/if they come!_
+### Write Operations
+- Create new trips with full metadata
+- Add locations with coordinates and details
+- Create steps with timestamps and descriptions
+- Upload images to S3 and attach to steps
+- Set trip cover photos
+- Update and delete trips, locations, and steps
+
+### Image Management
+- S3 signature generation for secure uploads
+- Automatic image processing and thumbnail generation
+- Support for multiple image formats
+- Convenience methods for step creation with images
 
 ## Installation
+
 ```bash
-uv sync --dev && uv pip install -e .
-uv run main.py
+# Clone the repository
+git clone <repository-url>
+cd polarsteps-api
+
+# Install dependencies
+uv sync
+
+# Set up environment variables
+cp .env.example .env
+# Edit .env with your Polarsteps credentials
 ```
 
-## Remember Tokens
-The API client relies on an authenticated token, for which you must be an active Polarsteps customer. To obtain this:
-1. Log in to [Polarsteps](https://www.polarsteps.com/) in your browser
-2. Open browser developer tools (F12)
-3. Go to Application/Storage tab → Cookies
-4. Find the `remember_token` cookie value
-5. Copy this value to use with the client
-  - _e.g.: `export POLARSTEPS_REMEMBER_TOKEN=<your-token-here>`_
+## Configuration
 
-## Quick Start
+Create a `.env` file with your Polarsteps credentials:
+
+```env
+POLARSTEPS_REMEMBER_TOKEN=your_remember_token_here
+POLARSTEPS_USERNAME=your_username_here
+```
+
+## Usage
+
+### Basic Usage
+
 ```python
-from polarsteps_api.client import PolarstepsClient
-from polarsteps_api.models.response import TripResponse, UserResponse
-from polarsteps_api.models.trip import Trip
-from polarsteps_api.models.user import User
+from src.polarsteps_api.client import PolarstepsClient
 
-# Initialize the client
-client = PolarstepsClient(remember_token = YOUR_TOKEN)
+# Initialize client
+client = PolarstepsClient()
 
-# Example User data
-get_user_response: UserResponse = client.get_user_by_username(args.username)
-user_data: User | None = get_user_response.user
-if get_user_response.is_error or user_data is None:
-    exit()
-print(
-    f"@{args.username} - {user_data.first_name} {user_data.last_name} [{user_data.country_count} countries / {int(user_data.stats.km_count):,}km]"
+# Read operations
+user = client.get_user()
+trips = client.get_trips()
+
+# Write operations
+trip = client.create_trip(
+    name="My Adventure",
+    summary="An amazing journey",
+    start_date="2025-01-01T00:00:00+01:00",
+    end_date="2025-01-07T23:59:59+01:00",
+    timezone_id="Europe/Paris",
+    visibility=0
 )
 
-# Example Trip data
-trip_id = (
-    # Choose a random trip to get information about
-    str(random.choice(user_data.alltrips).id)
-    if len(user_data.alltrips or []) > 0 and user_data.alltrips is not None
-    else args.trip_id
+# Create location
+location = client.create_location(
+    name="Paris",
+    country_code="FR",
+    lat=48.8566,
+    lon=2.3522,
+    detail="France",
+    full_detail="Paris, Île-de-France, France"
 )
-get_trip_response: TripResponse = client.get_trip(trip_id)
-trip: Trip | None = get_trip_response.trip
-if get_trip_response.is_error or trip is None:
-    exit()
-print(f"Random Trip - {(trip.name or 'Unknown').strip()} {int(trip.total_km):,}km")  # type: ignore
+
+# Create step with image
+step = client.create_step_with_images(
+    trip_id=trip.trip_id,
+    location={
+        "name": "Paris",
+        "country_code": "FR",
+        "lat": 48.8566,
+        "lon": 2.3522
+    },
+    step_data={
+        "name": "Eiffel Tower Visit",
+        "start_time": "2025-01-01T10:00:00+01:00",
+        "creation_time": "2025-01-01T10:05:00+01:00",
+        "timezone_id": "Europe/Paris",
+        "description": "Visited the iconic Eiffel Tower"
+    },
+    image_paths=["path/to/image.jpg"]
+)
 ```
 
----
+### Demo Scripts
 
-> [!WARNING]\
-> This project is **NOT affiliated with, endorsed by, or connected to Polarsteps** in any way. It uses undocumented APIs discovered through browser network analysis for educational and personal use purposes.
-> ### Terms of Use
-> - **Personal Use Only**: This tool is intended solely for accessing your own Polarsteps data
-> - **User Responsibility**: You are solely responsible for complying with Polarsteps' Terms of Service
-> - **Authentication Required**: You must have legitimate access to a Polarsteps account and provide your own authentication cookies
-> - **No Warranty**: This software is provided "as-is" without any warranties or guarantees
->
-> ### Risks and Limitations
-> - Polarsteps may change their APIs at any time, breaking this tool
-> - Using this tool may violate Polarsteps' Terms of Service
-> - Your account could potentially be suspended or terminated
-> - The tool may stop working without notice due to security or policy changes
->
-> ### Respectful Usage
-> - Do not use this for commercial purposes or high-volume data extraction
-> - Consider the impact on Polarsteps' infrastructure
->
-> **By using this software, you acknowledge that you understand these risks and agree to use it responsibly.**
+Run the complete workflow demonstration:
+
+```bash
+# Full workflow with realistic data
+uv run python demo_full_flow.py
+```
+
+This will create a complete 10-day European adventure trip with 26 steps, locations, and images.
+
+## Project Structure
+
+```
+polarsteps-api/
+├── src/polarsteps_api/          # Main API client package
+│   ├── client.py                # Main client class
+│   └── models/                  # Data models
+│       ├── base.py             # Base request/response classes
+│       ├── request.py          # API request models
+│       ├── response.py         # API response models
+│       ├── trip.py             # Trip data models
+│       └── user.py             # User data models
+├── tests/                       # Test suite
+│   ├── test_client.py          # Client tests
+│   ├── test_write_operations.py # Write operation tests
+│   └── fixtures/               # Test data
+├── tests/fixtures/              # Test data and sample images
+│   ├── trip.json               # Realistic trip data
+│   └── trip_images/            # Sample images
+├── demo_full_flow.py           # Complete workflow demo
+└── pyproject.toml              # Project configuration
+```
+
+## API Endpoints
+
+The client supports the following Polarsteps API endpoints:
+
+### Read Operations
+- `GET /currentuser` - Get current user information
+- `GET /trips/{trip_id}` - Get trip details
+- `GET /trips` - Get user's trips
+
+### Write Operations
+- `POST /trips` - Create new trip
+- `PUT /trips/{trip_id}` - Update trip
+- `DELETE /trips/{trip_id}` - Delete trip
+- `POST /locations` - Create location
+- `POST /steps` - Create step
+- `POST /steps/addmedia` - Add media to step
+- `POST /trips/{trip_id}/cover_photo` - Set cover photo
+- `GET /sign_s3` - Get S3 upload signature
+
+## Authentication
+
+The client uses cookie-based authentication with a `remember_token`. This token is obtained by logging into the Polarsteps web interface and extracting it from the browser cookies.
+
+## Image Upload Flow
+
+The image upload process involves several steps:
+
+1. **Get S3 Signature**: Request a signed URL from Polarsteps
+2. **Upload to S3**: Upload the image directly to Amazon S3
+3. **Attach to Step**: Link the uploaded image to a step via the API
+
+The client handles this entire flow automatically in the `create_step_with_images` method.
+
+## Testing
+
+Run the test suite:
+
+```bash
+# Run all tests
+uv run pytest
+
+# Run specific test categories
+uv run pytest -m integration  # Integration tests
+uv run pytest -m write_ops    # Write operation tests
+```
+
+## Sample Data
+
+The project includes realistic sample data for testing:
+
+- **European Adventure Trip**: A 6-day journey through Paris, Nice, Milan, Florence, and Rome
+- **6 Steps**: Each with detailed descriptions and timestamps
+- **5 Locations**: Major European cities with coordinates
+- **6 Images**: High-quality stock photos for each step
+
+## License
+
+This project is for educational and personal use. Please respect Polarsteps' terms of service when using this API client.
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Add tests for new functionality
+5. Submit a pull request
+
+## Disclaimer
+
+This is an unofficial API client. Use at your own risk and in accordance with Polarsteps' terms of service.

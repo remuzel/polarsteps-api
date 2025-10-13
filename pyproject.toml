@@ -7,6 +7,8 @@ authors = [{name = "Remi Uzel"}]
 requires-python = ">=3.10"
 dependencies = [
     "cachetools>=6.1.0",
+    "pillow>=11.3.0",
+    "playwright>=1.55.0",
     "pydantic>=2.11.7",
     "pydantic-settings>=2.10.1",
     "python-dotenv>=1.1.1",
@@ -37,3 +39,15 @@ quote-style = "double"
 indent-style = "space"
 skip-magic-trailing-comma = false
 line-ending = "auto"
+
+[tool.pytest.ini_options]
+markers = [
+    "integration: marks tests as integration tests (requires real API calls)",
+    "slow: marks tests as slow running",
+    "write_ops: marks tests as write operation tests",
+    "e2e: marks tests as end-to-end integration tests",
+]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
