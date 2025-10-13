@@ -10,17 +10,17 @@ if TYPE_CHECKING:
 class Stats(BaseModel):
     continents: list[str]
     country_codes: list[str]
-    country_count: int
-    furthest_place_from_home_country: Optional[str]
-    furthest_place_from_home_km: Optional[int]
-    furthest_place_from_home_location: Optional[str]
-    km_count: Optional[Union[str, float]]
-    last_trip_end_date: Optional[float]
-    like_count: Optional[int]
-    step_count: Optional[int]
-    time_traveled_in_seconds: Optional[int]
-    trip_count: Optional[int]
-    world_percentage: Optional[float]
+    country_count: Optional[int] = 0
+    furthest_place_from_home_country: Optional[str] = None
+    furthest_place_from_home_km: Optional[int] = None
+    furthest_place_from_home_location: Optional[str] = None
+    km_count: Optional[Union[str, float]] = 0
+    last_trip_end_date: Optional[float] = None
+    like_count: Optional[int] = 0
+    step_count: Optional[int] = 0
+    time_traveled_in_seconds: Optional[int] = 0
+    trip_count: Optional[int] = 0
+    world_percentage: Optional[float] = 0
 
     @field_validator("last_trip_end_date", mode="before")
     @classmethod

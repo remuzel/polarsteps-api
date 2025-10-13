@@ -193,6 +193,19 @@ class Trip(BaseModel):
     trip_buddies: Optional[list[TripBuddy]] = []
     trip_buddies_accepted_invited: Optional[list[TripBuddy]] = []
 
+    @field_validator("planned_countries", mode="before")
+    @classmethod
+    def validate_planned_countries(cls, v: Any) -> Any:
+        """Handle empty strings in planned_countries."""
+        if v is None:
+            return []
+        if isinstance(v, str) and v == "":
+            return []
+        if isinstance(v, list):
+            # Filter out empty strings from the list
+            return [item for item in v if item != ""]
+        return v
+
     @field_validator(
         "start_date",
         "end_date",
