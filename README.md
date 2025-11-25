@@ -64,6 +64,23 @@ if get_trip_response.is_error or trip is None:
 print(f"Random Trip - {(trip.name or 'Unknown').strip()} {int(trip.total_km):,}km")  # type: ignore
 ```
 
+## API Compatibility Notes
+
+The Polarsteps API returns different data types for certain fields based on account age. This SDK automatically normalizes these inconsistencies, so you don't need to handle different types in your code.
+
+### `fb_publish_status`
+- **Legacy format** (pre-2021): Integers are normalized to strings
+  - `0` → `"unpublished"`
+  - `1` → `"published"`
+  - `2` → `"pending"`
+- **Modern format**: Already returns strings (`"published"`, `"unpublished"`) or `null`
+
+### `featured_priority_for_new_users`
+- **Legacy format**: Booleans are normalized to integers
+  - `True` → `1` (default priority)
+  - `False` → `None` (not featured)
+- **Modern format**: Already returns integer priority levels (1-3) or `null`
+
 ---
 
 > [!WARNING]\

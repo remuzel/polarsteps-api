@@ -1,5 +1,10 @@
+"""Trip-related models with automatic normalization for API inconsistencies.
+
+The Polarsteps API returns different data types for certain fields based on
+account age. This module handles both legacy and modern formats transparently.
+"""
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any, Optional, Union
 
 from pydantic import BaseModel, field_validator, model_validator
 
@@ -96,11 +101,27 @@ class Step(BaseModel):
     comment_count: Optional[int] = 0
     location_id: Optional[int] = None
     is_deleted: Optional[bool] = False
-    fb_publish_status: Optional[str] = None
+    fb_publish_status: Optional[Union[str, int]] = None
     open_graph_id: Optional[str] = None
     main_media_item_path: Optional[str] = None
     media: Optional[list[MediaItem]] = []
     user_likes: Optional[list[dict[str, Any]]] = []
+
+    @field_validator("fb_publish_status", mode="before")
+    @classmethod
+    def validate_fb_publish_status(cls, v: Any) -> Optional[str]:
+        """Normalize fb_publish_status to string or None.
+
+        Handles legacy API format (int) and modern format (string):
+        - Legacy: 0 = "unpublished", 1 = "published", 2 = "pending"
+        - Modern: already a string
+        """
+        if v is None:
+            return None
+        if isinstance(v, int):
+            mapping = {0: "unpublished", 1: "published", 2: "pending"}
+            return mapping.get(v)
+        return v
 
     @property
     def timestamp(self) -> str:
@@ -172,11 +193,11 @@ class Trip(BaseModel):
     is_deleted: Optional[bool] = False
     language: Optional[str] = None
     type: Optional[int] = None
-    fb_publish_status: Optional[str] = None
+    fb_publish_status: Optional[Union[str, int]] = None
     feature_date: Optional[float] = None
     feature_text: Optional[str] = None
     featured: Optional[bool] = None
-    featured_priority_for_new_users: Optional[int] = None
+    featured_priority_for_new_users: Optional[Union[int, bool]] = None
     future_timeline_last_modified: Optional[float] = None
     open_graph_id: Optional[str] = None
     planned_steps_visible: Optional[bool] = True
@@ -217,6 +238,39 @@ class Trip(BaseModel):
         if isinstance(v, (int, float)) and v < 0:
             raise ValueError("Timestamp cannot be negative")
         return v
+
+    @field_validator("fb_publish_status", mode="before")
+    @classmethod
+    def validate_fb_publish_status(cls, v: Any) -> Optional[str]:
+        """Normalize fb_publish_status to string or None.
+
+        Handles legacy API format (int) and modern format (string):
+        - Legacy: 0 = "unpublished", 1 = "published", 2 = "pending"
+        - Modern: already a string
+        """
+        if v is None:
+            return None
+        if isinstance(v, int):
+            mapping = {0: "unpublished", 1: "published", 2: "pending"}
+            return mapping.get(v)
+        return v
+
+    @field_validator("featured_priority_for_new_users", mode="before")
+    @classmethod
+    def validate_featured_priority(cls, v: Any) -> Optional[int]:
+        """Normalize featured_priority_for_new_users to int or None.
+
+        Handles legacy API format (bool) and modern format (int):
+        - Legacy: True → 1, False → None
+        - Modern: int in range 1-10, others → None
+        """
+        if v is None:
+            return None
+        if isinstance(v, bool):
+            return 1 if v is True else None
+        if isinstance(v, int) and 1 <= v <= 10:
+            return v
+        return None
 
     @model_validator(mode="after")
     def validate_country_count(self) -> "Trip":

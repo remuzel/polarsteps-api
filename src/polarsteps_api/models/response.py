@@ -1,4 +1,7 @@
+import sys
 from typing import Any, Optional
+
+from pydantic import ValidationError
 
 from polarsteps_api.models.base import BaseResponse
 from polarsteps_api.models.trip import Trip
@@ -12,8 +15,20 @@ class TripResponse(BaseResponse):
         if self.is_success and data:
             try:
                 self.trip: Optional[Trip] = Trip(**data)
+            except ValidationError as e:
+                print(
+                    f"Failed to serialize TripResponse: {e.error_count()} validation errors",
+                    file=sys.stderr,
+                )
+                for err in e.errors()[:5]:  # Show first 5 errors
+                    field = ".".join(str(loc) for loc in err["loc"])
+                    print(
+                        f"  - {field}: {err['type']} - {err['msg']}",
+                        file=sys.stderr,
+                    )
+                self.trip = None
             except Exception as e:
-                print("Failed to serialize TripResponse: ", e)
+                print(f"Failed to serialize TripResponse: {e}", file=sys.stderr)
                 self.trip = None
         else:
             self.trip = None
@@ -26,8 +41,20 @@ class UserResponse(BaseResponse):
         if self.is_success and data:
             try:
                 self.user: Optional[User] = User(**data)
+            except ValidationError as e:
+                print(
+                    f"Failed to serialize UserResponse: {e.error_count()} validation errors",
+                    file=sys.stderr,
+                )
+                for err in e.errors()[:5]:  # Show first 5 errors
+                    field = ".".join(str(loc) for loc in err["loc"])
+                    print(
+                        f"  - {field}: {err['type']} - {err['msg']}",
+                        file=sys.stderr,
+                    )
+                self.user = None
             except Exception as e:
-                print("Failed to serialize UserResponse: ", e)
+                print(f"Failed to serialize UserResponse: {e}", file=sys.stderr)
                 self.user = None
         else:
             self.user = None
