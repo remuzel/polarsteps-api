@@ -76,7 +76,7 @@ class TestUserToSummary:
         assert summary["followers_count"] == 2
         assert summary["followees"] == ["charlie"]
         assert summary["followees_count"] == 1
-        assert summary["is_popular"] is False  # More followers than followees (2 > 1)
+        assert summary["is_popular"] is True  # More followers than followees (2 > 1)
 
         # Check living location (excluding uuid and precision)
         living_loc = summary["living_location"]
@@ -173,7 +173,7 @@ class TestUserToSummary:
 
         assert summary["followers_count"] == 5
         assert summary["followees_count"] == 2
-        assert summary["is_popular"] is False  # More followers than followees (5 > 2)
+        assert summary["is_popular"] is True  # More followers than followees (5 > 2)
 
 
 class TestUserToTripsSummary:
@@ -291,9 +291,7 @@ class TestUserIsPopularProperty:
             followees=followees,
         )
 
-        assert (
-            user.is_popular is False
-        )  # 5 followers > 1 followee, so not "popular" by this definition
+        assert user.is_popular is True  # 5 followers > 1 followee
 
     def test_is_popular_more_followees(self):
         """Test is_popular when user has more followees than followers."""
@@ -310,9 +308,7 @@ class TestUserIsPopularProperty:
             followees=followees,
         )
 
-        assert (
-            user.is_popular is True
-        )  # 5 followees > 1 follower, so "popular" by this definition
+        assert user.is_popular is False  # 5 followees > 1 follower
 
     def test_is_popular_equal_counts(self):
         """Test is_popular when follower and followee counts are equal."""

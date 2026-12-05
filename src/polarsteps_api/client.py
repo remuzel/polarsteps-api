@@ -1,5 +1,5 @@
 import os
-from typing import Optional, Union
+from typing import Optional, TypeVar, Union
 
 import requests
 from cachetools import TTLCache
@@ -9,12 +9,20 @@ from polarsteps_api.models.base import BaseRequest, BaseResponse
 from polarsteps_api.models.request import GetTripRequest, GetUserByUsernameRequest
 from polarsteps_api.models.response import TripResponse, UserResponse
 
+# Every endpoint 404s without a supported version. This is the one polarsteps.com uses.
+API_VERSION = "73"
+
+REQUEST_TIMEOUT_SECONDS = 30
+
+ResponseT = TypeVar("ResponseT", TripResponse, UserResponse)
+
 
 class HTTPClient:
     def __init__(
         self,
         base_url: str,
         remember_token: str,
+        api_version: str = API_VERSION,
     ):
         self.base_url = base_url.rstrip("/")
         self.remember_token = remember_token
@@ -25,6 +33,7 @@ class HTTPClient:
             "User-Agent": "PolarstepsClient/1.0",
             "Accept": "application/json",
             "Content-Type": "application/json",
+            "Polarsteps-Api-Version": api_version,
             "Cookie": f"remember_token={remember_token}",
         }
 
@@ -41,6 +50,7 @@ class HTTPClient:
                 method=request.get_method(),
                 url=url,
                 headers=headers,
+                timeout=REQUEST_TIMEOUT_SECONDS,
             )
 
             # Try to parse JSON, fallback to text
@@ -87,45 +97,27 @@ class PolarstepsClient:
         )
 
     def get_trip(self, trip_id: str) -> TripResponse:
-        # Check the cache first
-        cached_response = self._cache.get(trip_id)
-        if cached_response is not None and isinstance(cached_response, TripResponse):
-            return cached_response
-
-        # Cache miss - make the API call
-        request = GetTripRequest(trip_id)
-        response = self.http_client.execute(request)
-
-        trip_response = TripResponse(
-            data=response.data,
-            status_code=response.status_code,
-            headers=response.headers,
-        )
-
-        # Avoid caching error responses
-        if trip_response.is_success:
-            self._cache[trip_id] = trip_response
-
-        return trip_response
+        return self._get(f"trip:{trip_id}", GetTripRequest(trip_id), TripResponse)
 
     def get_user_by_username(self, username: str) -> UserResponse:
-        # Check the cache first
-        cached_response = self._cache.get(username)
-        if cached_response is not None and isinstance(cached_response, UserResponse):
-            return cached_response
-
-        # Cache miss - make the API call
-        request = GetUserByUsernameRequest(username)
-        response = self.http_client.execute(request)
-
-        user_response = UserResponse(
-            data=response.data,
-            status_code=response.status_code,
-            headers=response.headers,
+        return self._get(
+            f"user:{username}", GetUserByUsernameRequest(username), UserResponse
         )
 
-        # Avoid caching error responses
-        if user_response.is_success:
-            self._cache[username] = user_response
+    def _get(
+        self, cache_key: str, request: BaseRequest, response_type: type[ResponseT]
+    ) -> ResponseT:
+        cached_response = self._cache.get(cache_key)
+        if isinstance(cached_response, response_type):
+            return cached_response
 
-        return user_response
+        raw = self.http_client.execute(request)
+        response = response_type(
+            data=raw.data, status_code=raw.status_code, headers=raw.headers
+        )
+
+        # Avoid caching responses which failed or could not be parsed
+        if response.is_success and response.is_parsed:
+            self._cache[cache_key] = response
+
+        return response

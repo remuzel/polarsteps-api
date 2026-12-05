@@ -1,44 +1,33 @@
-from datetime import datetime
 from typing import TYPE_CHECKING, Any, Optional, Union
 
-from pydantic import BaseModel, field_validator
+from pydantic import AliasChoices, BaseModel, Field, field_validator, model_validator
+
+from polarsteps_api.models.base import parse_timestamp
 
 if TYPE_CHECKING:
     from polarsteps_api.models.trip import Location, Trip
 
 
 class Stats(BaseModel):
-    continents: list[str]
-    country_codes: list[str]
-    country_count: int
-    furthest_place_from_home_country: Optional[str]
-    furthest_place_from_home_km: Optional[int]
-    furthest_place_from_home_location: Optional[str]
-    km_count: Optional[Union[str, float]]
-    last_trip_end_date: Optional[float]
-    like_count: Optional[int]
-    step_count: Optional[int]
-    time_traveled_in_seconds: Optional[int]
-    trip_count: Optional[int]
-    world_percentage: Optional[float]
+    continents: list[str] = []
+    country_codes: list[str] = []
+    country_count: int = 0
+    furthest_place_from_home_country: Optional[str] = None
+    furthest_place_from_home_km: Optional[int] = None
+    furthest_place_from_home_location: Optional[str] = None
+    km_count: Optional[Union[str, float]] = None
+    last_trip_end_date: Optional[float] = None
+    like_count: Optional[int] = None
+    step_count: Optional[int] = None
+    time_traveled_in_seconds: Optional[int] = None
+    trip_count: Optional[int] = None
+    world_percentage: Optional[float] = None
 
     @field_validator("last_trip_end_date", mode="before")
     @classmethod
     def validate_timestamps(cls, v: Any) -> Any:
         """Validate timestamp fields."""
-        if v is None:
-            return v
-        if isinstance(v, str):
-            try:
-                # Parse ISO datetime string to timestamp
-                dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
-                return dt.timestamp()
-            except ValueError:
-                # If parsing fails, try to return as is
-                return v
-        if isinstance(v, (int, float)) and v < 0:
-            raise ValueError("Timestamp cannot be negative")
-        return v
+        return parse_timestamp(v)
 
 
 class User(BaseModel):
@@ -77,31 +66,28 @@ class User(BaseModel):
     followees: Optional[list["User"]] = []
     follow_requests: Optional[list["User"]] = []
     sent_follow_requests: Optional[list["User"]] = []
-    alltrips: Optional[list["Trip"]] = []
+    alltrips: Optional[list["Trip"]] = Field(
+        default=[], validation_alias=AliasChoices("alltrips", "trips")
+    )
 
     @field_validator("creation_date", "last_modified", mode="before")
     @classmethod
     def validate_timestamps(cls, v: Any) -> Any:
         """Validate timestamp fields."""
-        if v is None:
-            return v
-        if isinstance(v, str):
-            try:
-                # Parse ISO datetime string to timestamp
-                dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
-                return dt.timestamp()
-            except ValueError:
-                # If parsing fails, try to return as is
-                return v
-        if isinstance(v, (int, float)) and v < 0:
-            raise ValueError("Timestamp cannot be negative")
-        return v
+        return parse_timestamp(v)
+
+    @model_validator(mode="after")
+    def default_country_count(self) -> "User":
+        """The country count is now only exposed through the stats"""
+        if not self.country_count and self.stats:
+            self.country_count = self.stats.country_count
+        return self
 
     @property
     def is_popular(self) -> bool:
         n_followers = len(self.followers or [])
         n_followees = len(self.followees or [])
-        return n_followees > n_followers
+        return n_followers > n_followees
 
     def to_profile(self) -> dict:
         return {

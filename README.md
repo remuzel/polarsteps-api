@@ -39,7 +39,7 @@ from polarsteps_api.models.trip import Trip
 from polarsteps_api.models.user import User
 
 # Initialize the client
-client = PolarstepsClient(remember_token = YOUR_TOKEN)
+client = PolarstepsClient(remember_token=YOUR_TOKEN)
 
 # Example User data
 get_user_response: UserResponse = client.get_user_by_username(args.username)

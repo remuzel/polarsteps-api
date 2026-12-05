@@ -1,7 +1,10 @@
+import time
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Optional
 
-from pydantic import BaseModel, field_validator, model_validator
+from pydantic import AliasChoices, BaseModel, Field, field_validator, model_validator
+
+from polarsteps_api.models.base import local_datetime, parse_timestamp
 
 if TYPE_CHECKING:
     from polarsteps_api.models.user import User
@@ -23,19 +26,7 @@ class CoverPhoto(BaseModel):
     @classmethod
     def validate_last_modified(cls, v: Any) -> Any:
         """Validate timestamp fields."""
-        if v is None:
-            return v
-        if isinstance(v, str):
-            try:
-                # Parse ISO datetime string to timestamp
-                dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
-                return dt.timestamp()
-            except ValueError:
-                # If parsing fails, try to return as is
-                return v
-        if isinstance(v, (int, float)) and v < 0:
-            raise ValueError("Timestamp cannot be negative")
-        return v
+        return parse_timestamp(v)
 
 
 class Location(BaseModel):
@@ -51,6 +42,13 @@ class Location(BaseModel):
     administrative_area: Optional[str] = None
     locality: Optional[str] = None
     precision: Optional[float] = None
+
+    @model_validator(mode="after")
+    def default_name(self) -> "Location":
+        """Step locations no longer carry a name, only a locality"""
+        if self.name is None:
+            self.name = self.locality or self.administrative_area or self.country
+        return self
 
 
 class MediaItem(BaseModel):
@@ -77,7 +75,7 @@ class MediaItem(BaseModel):
 class Step(BaseModel):
     id: int
     uuid: str
-    trip_id: int
+    trip_id: Optional[int] = None
     location: Optional[Location] = None
     start_time: Optional[float] = None
     end_time: Optional[float] = None
@@ -100,17 +98,24 @@ class Step(BaseModel):
     open_graph_id: Optional[str] = None
     main_media_item_path: Optional[str] = None
     media: Optional[list[MediaItem]] = []
-    user_likes: Optional[list[dict[str, Any]]] = []
+    # User UUIDs, resolvable through the trip's `users` mapping
+    user_likes: Optional[list[Any]] = []
+
+    @field_validator("start_time", "end_time", "creation_time", mode="before")
+    @classmethod
+    def validate_timestamps(cls, v: Any) -> Any:
+        """Validate timestamp fields."""
+        return parse_timestamp(v)
 
     @property
     def timestamp(self) -> str:
-        return datetime.fromtimestamp(self.start_time or 0).strftime(
+        return local_datetime(self.start_time or 0, self.timezone_id).strftime(
             "%Y/%m/%d %H:%M:%S"
         )
 
     def to_summary(self) -> dict:
         return {
-            "name": self.name,
+            "name": self.name or self.display_name,
             "description": self.description,
             "timestamp": self.timestamp,
             "location": self.location.model_dump(
@@ -141,8 +146,17 @@ class TravelTrackerDevice(BaseModel):
 class TripBuddy(BaseModel):
     """Simplified model for trip buddies that come as limited dictionaries"""
 
-    buddy_user_id: int
+    buddy_user_id: Optional[int] = None
     uuid: str
+    status: Optional[str] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def flatten_buddy(cls, data: Any) -> Any:
+        """The API nests the user under `buddy`, only keep its id"""
+        if isinstance(data, dict) and isinstance(data.get("buddy"), dict):
+            return {"buddy_user_id": data["buddy"].get("id"), **data}
+        return data
 
 
 class Trip(BaseModel):
@@ -167,7 +181,9 @@ class Trip(BaseModel):
     cover_photo_thumb_path: Optional[str] = None
     user_id: Optional[int] = None
     user: Optional["User"] = None
-    all_steps: Optional[list[Step]] = []
+    all_steps: Optional[list[Step]] = Field(
+        default=[], validation_alias=AliasChoices("all_steps", "steps")
+    )
     travel_tracker_device: Optional[TravelTrackerDevice] = None
     is_deleted: Optional[bool] = False
     language: Optional[str] = None
@@ -198,25 +214,23 @@ class Trip(BaseModel):
         "end_date",
         "creation_time",
         "last_modified",
+        "feature_date",
         "future_timeline_last_modified",
         mode="before",
     )
     @classmethod
     def validate_timestamps(cls, v: Any) -> Any:
         """Validate timestamp fields."""
-        if v is None:
-            return v
-        if isinstance(v, str):
-            try:
-                # Parse ISO datetime string to timestamp
-                dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
-                return dt.timestamp()
-            except ValueError:
-                # If parsing fails, try to return as is
-                return v
-        if isinstance(v, (int, float)) and v < 0:
-            raise ValueError("Timestamp cannot be negative")
-        return v
+        return parse_timestamp(v)
+
+    @model_validator(mode="after")
+    def split_pending_buddies(self) -> "Trip":
+        """`trip_buddies` now also lists pending invites, keep accepted ones only"""
+        buddies = self.trip_buddies or []
+        if any(b.status is not None for b in buddies):
+            self.trip_buddies_accepted_invited = buddies
+            self.trip_buddies = [b for b in buddies if b.status in (None, "accepted")]
+        return self
 
     @model_validator(mode="after")
     def validate_country_count(self) -> "Trip":
@@ -239,15 +253,17 @@ class Trip(BaseModel):
 
     @property
     def datetime_start(self) -> datetime:
-        return datetime.fromtimestamp(self.start_date or 0)
+        return local_datetime(self.start_date or 0, self.timezone_id)
 
     @property
     def datetime_end(self) -> datetime:
-        return datetime.fromtimestamp(self.end_date or 0)
+        """End of the trip, or now if it is still ongoing"""
+        end = time.time() if self.end_date is None else self.end_date
+        return local_datetime(end, self.timezone_id)
 
     @property
     def length_days(self) -> str:
-        length = (self.datetime_end - self.datetime_start).days + 1
+        length = (self.datetime_end.date() - self.datetime_start.date()).days + 1
         return f"{length} day{'' if length == 1 else 's'}"
 
     @property
@@ -263,7 +279,9 @@ class Trip(BaseModel):
             "name": self.name,
             "summary": self.summary,
             "start_date": self.datetime_start.strftime(y_m_d_format),
-            "end_date": self.datetime_end.strftime(y_m_d_format),
+            "end_date": self.datetime_end.strftime(y_m_d_format)
+            if self.end_date is not None
+            else None,
             "length_days": self.length_days,
             "total_km": self.total_km,
             "step_count": self.step_count,
@@ -280,7 +298,7 @@ class Trip(BaseModel):
             [
                 step
                 for step in self.all_steps
-                if len(step.name or "") > 0 and not step.is_deleted
+                if (step.name or step.display_name) and not step.is_deleted
             ]
             if self.all_steps
             else []
@@ -291,7 +309,9 @@ class Trip(BaseModel):
                 "steps": [step.to_summary() for step in steps[:n_steps]],
                 "trip_buddies_count": len(self.trip_buddies or []),
                 "media_count": sum(
-                    len(step.media or []) for step in (self.all_steps or [])
+                    len(step.media or [])
+                    for step in (self.all_steps or [])
+                    if not step.is_deleted
                 ),
             }
         )
