@@ -1,5 +1,7 @@
 """Unit tests for Trip model and its to_summary methods."""
 
+from datetime import datetime
+
 from polarsteps_api.models.trip import Location, MediaItem, Step, Trip, TripBuddy
 
 
@@ -320,9 +322,9 @@ class TestTripProperties:
         assert trip.datetime_start.month == 1
         assert trip.datetime_start.day == 1
 
-        assert trip.datetime_end.year == 1970
-        assert trip.datetime_end.month == 1
-        assert trip.datetime_end.day == 1
+        # No end date: the trip is still ongoing
+        assert trip.datetime_end.date() == datetime.now().date()
+        assert trip.to_summary()["end_date"] is None
 
     def test_is_shared_trip_property(self):
         """Test is_shared_trip property with various scenarios."""

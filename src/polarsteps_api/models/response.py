@@ -1,8 +1,11 @@
+import logging
 from typing import Any, Optional
 
 from polarsteps_api.models.base import BaseResponse
 from polarsteps_api.models.trip import Trip
 from polarsteps_api.models.user import User
+
+logger = logging.getLogger(__name__)
 
 
 class TripResponse(BaseResponse):
@@ -13,10 +16,14 @@ class TripResponse(BaseResponse):
             try:
                 self.trip: Optional[Trip] = Trip(**data)
             except Exception as e:
-                print("Failed to serialize TripResponse: ", e)
+                logger.warning("Failed to serialize TripResponse: %s", e)
                 self.trip = None
         else:
             self.trip = None
+
+    @property
+    def is_parsed(self) -> bool:
+        return self.trip is not None
 
 
 class UserResponse(BaseResponse):
@@ -27,7 +34,11 @@ class UserResponse(BaseResponse):
             try:
                 self.user: Optional[User] = User(**data)
             except Exception as e:
-                print("Failed to serialize UserResponse: ", e)
+                logger.warning("Failed to serialize UserResponse: %s", e)
                 self.user = None
         else:
             self.user = None
+
+    @property
+    def is_parsed(self) -> bool:
+        return self.user is not None

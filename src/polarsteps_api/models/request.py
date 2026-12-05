@@ -1,4 +1,5 @@
 from typing import Any
+from urllib.parse import quote
 
 from polarsteps_api.models.base import BaseRequest
 
@@ -9,7 +10,7 @@ class GetTripRequest(BaseRequest):
         self.trip_id = trip_id
 
     def get_endpoint(self) -> str:
-        return f"/trips/{self.trip_id}"
+        return f"/trips/{quote(str(self.trip_id), safe='')}"
 
     def get_method(self) -> str:
         return "GET"
@@ -21,7 +22,7 @@ class GetUserByUsernameRequest(BaseRequest):
         self.username = username
 
     def get_endpoint(self) -> str:
-        return f"/users/byusername/{self.username}"
+        return f"/users/byusername/{quote(self.username, safe='')}"
 
     def get_method(self) -> str:
         return "GET"

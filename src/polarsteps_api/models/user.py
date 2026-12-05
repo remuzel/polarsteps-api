@@ -1,44 +1,40 @@
-from datetime import datetime
+from statistics import median
 from typing import TYPE_CHECKING, Any, Optional, Union
 
-from pydantic import BaseModel, field_validator
+from pydantic import AliasChoices, BaseModel, Field, field_validator, model_validator
+
+from polarsteps_api.models.base import parse_timestamp
 
 if TYPE_CHECKING:
     from polarsteps_api.models.trip import Location, Trip
 
+# Thresholds for User.is_popular
+POPULAR_FOLLOWERS = 100
+POPULAR_FOLLOW_RATIO = 2
+POPULAR_MEDIAN_TRIP_VIEWS = 500
+POPULAR_LIKES_PER_STEP = 10
+
 
 class Stats(BaseModel):
-    continents: list[str]
-    country_codes: list[str]
-    country_count: int
-    furthest_place_from_home_country: Optional[str]
-    furthest_place_from_home_km: Optional[int]
-    furthest_place_from_home_location: Optional[str]
-    km_count: Optional[Union[str, float]]
-    last_trip_end_date: Optional[float]
-    like_count: Optional[int]
-    step_count: Optional[int]
-    time_traveled_in_seconds: Optional[int]
-    trip_count: Optional[int]
-    world_percentage: Optional[float]
+    continents: list[str] = []
+    country_codes: list[str] = []
+    country_count: int = 0
+    furthest_place_from_home_country: Optional[str] = None
+    furthest_place_from_home_km: Optional[int] = None
+    furthest_place_from_home_location: Optional[str] = None
+    km_count: Optional[Union[str, float]] = None
+    last_trip_end_date: Optional[float] = None
+    like_count: Optional[int] = None
+    step_count: Optional[int] = None
+    time_traveled_in_seconds: Optional[int] = None
+    trip_count: Optional[int] = None
+    world_percentage: Optional[float] = None
 
     @field_validator("last_trip_end_date", mode="before")
     @classmethod
     def validate_timestamps(cls, v: Any) -> Any:
         """Validate timestamp fields."""
-        if v is None:
-            return v
-        if isinstance(v, str):
-            try:
-                # Parse ISO datetime string to timestamp
-                dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
-                return dt.timestamp()
-            except ValueError:
-                # If parsing fails, try to return as is
-                return v
-        if isinstance(v, (int, float)) and v < 0:
-            raise ValueError("Timestamp cannot be negative")
-        return v
+        return parse_timestamp(v)
 
 
 class User(BaseModel):
@@ -73,35 +69,63 @@ class User(BaseModel):
     currency: Optional[str] = None
     saved_spots: Optional[list[dict[str, Any]]] = []
     stats: Optional["Stats"] = None
+    follower_count: Optional[int] = None
+    followee_count: Optional[int] = None
     followers: Optional[list["User"]] = []
     followees: Optional[list["User"]] = []
     follow_requests: Optional[list["User"]] = []
     sent_follow_requests: Optional[list["User"]] = []
-    alltrips: Optional[list["Trip"]] = []
+    alltrips: Optional[list["Trip"]] = Field(
+        default=[], validation_alias=AliasChoices("alltrips", "trips")
+    )
 
     @field_validator("creation_date", "last_modified", mode="before")
     @classmethod
     def validate_timestamps(cls, v: Any) -> Any:
         """Validate timestamp fields."""
-        if v is None:
-            return v
-        if isinstance(v, str):
-            try:
-                # Parse ISO datetime string to timestamp
-                dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
-                return dt.timestamp()
-            except ValueError:
-                # If parsing fails, try to return as is
-                return v
-        if isinstance(v, (int, float)) and v < 0:
-            raise ValueError("Timestamp cannot be negative")
-        return v
+        return parse_timestamp(v)
+
+    @model_validator(mode="after")
+    def default_country_count(self) -> "User":
+        """The country count is now only exposed through the stats"""
+        if not self.country_count and self.stats:
+            self.country_count = self.stats.country_count
+        return self
+
+    @property
+    def n_followers(self) -> int:
+        if self.follower_count is not None:
+            return self.follower_count
+        return len(self.followers or [])
+
+    @property
+    def n_followees(self) -> int:
+        if self.followee_count is not None:
+            return self.followee_count
+        return len(self.followees or [])
 
     @property
     def is_popular(self) -> bool:
-        n_followers = len(self.followers or [])
-        n_followees = len(self.followees or [])
-        return n_followees > n_followers
+        """Whether at least two of these hold, as each is easily skewed on its own:
+
+        - audience: they have many followers
+        - influence: far more people follow them than they follow
+        - engagement: their trips are typically viewed a lot, or their steps liked
+        """
+        views = [trip.views or 0 for trip in self.alltrips or [] if not trip.is_deleted]
+        likes = (self.stats and self.stats.like_count) or 0
+        steps = (self.stats and self.stats.step_count) or 0
+
+        has_audience = self.n_followers >= POPULAR_FOLLOWERS
+        has_influence = (
+            self.n_followers > 0
+            and self.n_followers >= POPULAR_FOLLOW_RATIO * self.n_followees
+        )
+        has_engagement = (
+            bool(views) and median(views) >= POPULAR_MEDIAN_TRIP_VIEWS
+        ) or (steps > 0 and likes / steps >= POPULAR_LIKES_PER_STEP)
+
+        return sum((has_audience, has_influence, has_engagement)) >= 2
 
     def to_profile(self) -> dict:
         return {
@@ -124,9 +148,9 @@ class User(BaseModel):
     def to_social(self) -> dict:
         return {
             "followers": [follower.username for follower in (self.followers or [])],
-            "followers_count": len(self.followers or []),
+            "followers_count": self.n_followers,
             "followees": [followee.username for followee in (self.followees or [])],
-            "followees_count": len(self.followees or []),
+            "followees_count": self.n_followees,
             "is_popular": self.is_popular,
         }
 
@@ -147,9 +171,9 @@ class User(BaseModel):
             "country_count": self.country_count,
             "trip_count": len(self.alltrips or []),
             "followers": [follower.username for follower in (self.followers or [])],
-            "followers_count": len(self.followers or []),
+            "followers_count": self.n_followers,
             "followees": [followee.username for followee in (self.followees or [])],
-            "followees_count": len(self.followees or []),
+            "followees_count": self.n_followees,
             "is_popular": self.is_popular,
             "stats": self.stats.model_dump() if self.stats else "Unknown",
         }
