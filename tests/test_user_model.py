@@ -1,5 +1,7 @@
 """Unit tests for User model and its to_summary methods."""
 
+import pytest
+
 from polarsteps_api.models.trip import Location, Trip
 from polarsteps_api.models.user import Stats, User
 
@@ -76,7 +78,7 @@ class TestUserToSummary:
         assert summary["followers_count"] == 2
         assert summary["followees"] == ["charlie"]
         assert summary["followees_count"] == 1
-        assert summary["is_popular"] is True  # More followers than followees (2 > 1)
+        assert summary["is_popular"] is False
 
         # Check living location (excluding uuid and precision)
         living_loc = summary["living_location"]
@@ -149,8 +151,8 @@ class TestUserToSummary:
         assert summary["trip_count"] == 0
         assert summary["is_popular"] is False
 
-    def test_to_summary_popular_user(self):
-        """Test to_summary for a popular user (more followers than followees)."""
+    def test_to_summary_follow_counts(self):
+        """Test that to_summary counts followers and followees."""
         followers = [
             User(id=i, uuid=f"follower-{i}", username=f"follower_{i}")
             for i in range(1, 6)  # 5 followers
@@ -173,7 +175,7 @@ class TestUserToSummary:
 
         assert summary["followers_count"] == 5
         assert summary["followees_count"] == 2
-        assert summary["is_popular"] is True  # More followers than followees (5 > 2)
+        assert summary["is_popular"] is False
 
 
 class TestUserToTripsSummary:
@@ -276,70 +278,47 @@ class TestUserToTripsSummary:
 class TestUserIsPopularProperty:
     """Test cases for User.is_popular property."""
 
-    def test_is_popular_more_followers(self):
-        """Test is_popular when user has more followers than followees."""
-        followers = [
-            User(id=i, uuid=f"f-{i}", username=f"follower_{i}") for i in range(5)
-        ]
-        followees = [User(id=10, uuid="fe-1", username="followee_1")]
-
+    @pytest.mark.parametrize(
+        "followers,followees,views,likes_per_step,expected",
+        [
+            (644, 6, 1600, 2, True),  # everything
+            (440, 32, 0, 0, True),  # audience + influence
+            (140, 124, 700, 0, True),  # audience + engagement (views)
+            (140, 124, 0, 28, True),  # audience + engagement (likes)
+            (92, 39, 1600, 0, True),  # influence + engagement
+            (500, 500, 0, 0, False),  # audience only
+            (5, 1, 0, 0, False),  # influence only
+            (47, 29, 5, 2, False),  # none
+            (0, 0, 0, 0, False),
+        ],
+    )
+    def test_is_popular(self, followers, followees, views, likes_per_step, expected):
         user = User(
             id=1,
-            uuid="popular",
-            username="popular_user",
-            followers=followers,
-            followees=followees,
+            uuid="u",
+            username="jane",
+            follower_count=followers,
+            followee_count=followees,
+            alltrips=[Trip(id=1, uuid="t", views=views)],
+            stats=Stats(like_count=likes_per_step * 10, step_count=10),
         )
+        assert user.is_popular is expected
 
-        assert user.is_popular is True  # 5 followers > 1 followee
-
-    def test_is_popular_more_followees(self):
-        """Test is_popular when user has more followees than followers."""
-        followers = [User(id=1, uuid="f-1", username="follower_1")]
-        followees = [
-            User(id=i, uuid=f"fe-{i}", username=f"followee_{i}") for i in range(5)
-        ]
-
+    def test_is_popular_without_data(self):
         user = User(
             id=1,
-            uuid="not-popular",
-            username="regular_user",
-            followers=followers,
-            followees=followees,
+            uuid="u",
+            username="jane",
+            followers=None,
+            followees=None,
+            alltrips=None,
         )
-
-        assert user.is_popular is False  # 5 followees > 1 follower
-
-    def test_is_popular_equal_counts(self):
-        """Test is_popular when follower and followee counts are equal."""
-        followers = [User(id=1, uuid="f-1", username="follower_1")]
-        followees = [User(id=2, uuid="fe-1", username="followee_1")]
-
-        user = User(
-            id=1,
-            uuid="balanced",
-            username="balanced_user",
-            followers=followers,
-            followees=followees,
-        )
-
-        assert user.is_popular is False  # Equal counts = not popular
-
-    def test_is_popular_empty_lists(self):
-        """Test is_popular with empty follower/followee lists."""
-        user = User(
-            id=1, uuid="empty", username="empty_user", followers=[], followees=[]
-        )
-
         assert user.is_popular is False
 
-    def test_is_popular_none_lists(self):
-        """Test is_popular with None follower/followee lists."""
-        user = User(
-            id=1, uuid="none", username="none_user", followers=None, followees=None
-        )
-
-        assert user.is_popular is False
+    def test_follow_counts_default_to_the_lists(self):
+        friend = User(id=2, uuid="f", username="friend")
+        user = User(id=1, uuid="u", username="jane", followers=[friend])
+        assert (user.n_followers, user.n_followees) == (1, 0)
 
 
 class TestUserModelIntegration:

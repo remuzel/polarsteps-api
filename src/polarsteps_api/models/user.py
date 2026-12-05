@@ -1,3 +1,4 @@
+from statistics import median
 from typing import TYPE_CHECKING, Any, Optional, Union
 
 from pydantic import AliasChoices, BaseModel, Field, field_validator, model_validator
@@ -6,6 +7,12 @@ from polarsteps_api.models.base import parse_timestamp
 
 if TYPE_CHECKING:
     from polarsteps_api.models.trip import Location, Trip
+
+# Thresholds for User.is_popular
+POPULAR_FOLLOWERS = 100
+POPULAR_FOLLOW_RATIO = 2
+POPULAR_MEDIAN_TRIP_VIEWS = 500
+POPULAR_LIKES_PER_STEP = 10
 
 
 class Stats(BaseModel):
@@ -62,6 +69,8 @@ class User(BaseModel):
     currency: Optional[str] = None
     saved_spots: Optional[list[dict[str, Any]]] = []
     stats: Optional["Stats"] = None
+    follower_count: Optional[int] = None
+    followee_count: Optional[int] = None
     followers: Optional[list["User"]] = []
     followees: Optional[list["User"]] = []
     follow_requests: Optional[list["User"]] = []
@@ -84,10 +93,39 @@ class User(BaseModel):
         return self
 
     @property
+    def n_followers(self) -> int:
+        if self.follower_count is not None:
+            return self.follower_count
+        return len(self.followers or [])
+
+    @property
+    def n_followees(self) -> int:
+        if self.followee_count is not None:
+            return self.followee_count
+        return len(self.followees or [])
+
+    @property
     def is_popular(self) -> bool:
-        n_followers = len(self.followers or [])
-        n_followees = len(self.followees or [])
-        return n_followers > n_followees
+        """Whether at least two of these hold, as each is easily skewed on its own:
+
+        - audience: they have many followers
+        - influence: far more people follow them than they follow
+        - engagement: their trips are typically viewed a lot, or their steps liked
+        """
+        views = [trip.views or 0 for trip in self.alltrips or [] if not trip.is_deleted]
+        likes = (self.stats and self.stats.like_count) or 0
+        steps = (self.stats and self.stats.step_count) or 0
+
+        has_audience = self.n_followers >= POPULAR_FOLLOWERS
+        has_influence = (
+            self.n_followers > 0
+            and self.n_followers >= POPULAR_FOLLOW_RATIO * self.n_followees
+        )
+        has_engagement = (
+            bool(views) and median(views) >= POPULAR_MEDIAN_TRIP_VIEWS
+        ) or (steps > 0 and likes / steps >= POPULAR_LIKES_PER_STEP)
+
+        return sum((has_audience, has_influence, has_engagement)) >= 2
 
     def to_profile(self) -> dict:
         return {
@@ -110,9 +148,9 @@ class User(BaseModel):
     def to_social(self) -> dict:
         return {
             "followers": [follower.username for follower in (self.followers or [])],
-            "followers_count": len(self.followers or []),
+            "followers_count": self.n_followers,
             "followees": [followee.username for followee in (self.followees or [])],
-            "followees_count": len(self.followees or []),
+            "followees_count": self.n_followees,
             "is_popular": self.is_popular,
         }
 
@@ -133,9 +171,9 @@ class User(BaseModel):
             "country_count": self.country_count,
             "trip_count": len(self.alltrips or []),
             "followers": [follower.username for follower in (self.followers or [])],
-            "followers_count": len(self.followers or []),
+            "followers_count": self.n_followers,
             "followees": [followee.username for followee in (self.followees or [])],
-            "followees_count": len(self.followees or []),
+            "followees_count": self.n_followees,
             "is_popular": self.is_popular,
             "stats": self.stats.model_dump() if self.stats else "Unknown",
         }
