@@ -22,10 +22,10 @@ packages = ["src/polarsteps_api"]
 
 [dependency-groups]
 dev = [
-    "just>=0.8.163",
     "pytest>=8.4.1",
     "pytest-cov>=6.2.1",
     "ruff>=0.12.0",
+    "rust-just>=1.59.0",
 ]
 
 [tool.ruff]
